@@ -1,0 +1,307 @@
+.countdown {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 1;
+  width: 1.5em;
+  height: 1.5em;
+  display: grid;
+  place-items: center;
+  font-size: clamp(3rem, 10vmin, 6rem);
+  font-weight: 600;
+  color: white;
+  background: #141719ed;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+nav[aria-label] {
+  gap: 0;
+}
+.underlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(-1);
+  object-fit: cover;
+  pointer-events: none;
+}
+.camera-button.ready {
+  outline: 2px solid var(--accent);
+  color: var(--accent);
+  outline-offset: -3px;
+}
+.camera-button.recording {
+  color: #ffa6a1;
+  border: 2px solid currentColor;
+}
+.camera-button.recording svg {
+  width: 14px;
+}
+.camera-on .field > svg > svg > g:first-child {
+  stroke: #e3e9ec;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.camera-error {
+  position: fixed;
+  z-index: 4;
+  inset: 12px 0 auto;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: min(92vw, 510px);
+  padding: 10px 18px;
+  background: #292f32;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.camera-on .time {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.reviewing > :is(.field, .mobile-row, aside) {
+  visibility: hidden;
+}
+.reviewing {
+  height: 100dvh;
+  overflow: hidden;
+}
+.player {
+  position: absolute;
+  inset: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(150px, 1fr) auto;
+  overflow: auto;
+  background: #111416;
+}
+.player video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  cursor: pointer;
+}
+.replay-bar {
+  padding: 10px var(--pad) max(18px, env(safe-area-inset-bottom));
+  background: #1b2023;
+}
+.replay-actions,
+.replay-track,
+.rates,
+.replay-actions a,
+.replay-actions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.replay-track input {
+  flex: 1;
+  min-width: 50px;
+  height: 34px;
+  accent-color: var(--accent);
+}
+.replay-track span {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.replay-actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.rates {
+  margin: auto;
+  gap: 4px;
+}
+.replay-actions button,
+.replay-actions select,
+.replay-actions a {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 15px;
+}
+.replay-actions select {
+  appearance: none;
+  padding-inline: 14px 42px;
+  background: #202528 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23d3d9db' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 16px;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  .replay-actions select {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 14px;
+  }
+}
+.replay-actions a {
+  color: #141719;
+  background: var(--accent);
+  text-decoration: none;
+  font-weight: 650;
+}
+.replay-actions svg {
+  width: 19px;
+  height: 19px;
+}
+.replay-actions :focus-visible {
+  outline: 3px solid #a8e4ff;
+  outline-offset: 2px;
+}
+@media (min-width: 940px) and (min-height: 680px) {
+  .mobile-row .review-last {
+    width: 44px;
+    left: var(--pad);
+    bottom: 72px;
+  }
+  .up .mobile-row .review-last {
+    left: auto;
+    right: var(--pad);
+    bottom: 526px;
+  }
+  .down .mobile-row .review-last {
+    left: auto;
+    right: var(--pad);
+    bottom: auto;
+    top: 530px;
+  }
+  .camera-on .right {
+    gap: 16px;
+  }
+  .camera-on .upper,
+  .camera-on .lower {
+    gap: 10px;
+  }
+  .camera-on :is(.left, .right, .transport, .time, nav) {
+    background: #141719dc;
+    border-radius: 8px;
+    box-shadow: 0 0 0 8px #141719dc;
+  }
+  .camera-on.horizontal aside > div {
+    background: #141719ed;
+    border-radius: 8px;
+  }
+  .camera-on.horizontal .lower {
+    gap: 6px;
+  }
+  .camera-on:is(.up, .down) :is(.upper, .lower, .right) {
+    gap: 0;
+  }
+  .camera-on.up .time {
+    bottom: 461px;
+  }
+  .camera-on.up nav {
+    bottom: 512px;
+  }
+  .camera-on.down .transport {
+    top: 505px;
+  }
+}
+@media (max-width: 939px), (max-height: 679px) {
+  .mobile-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mobile-row .review-last {
+    grid-row: 3;
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  .time {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .reviewing {
+    padding: 0;
+  }
+}
+@media (max-width: 740px) {
+  .replay-actions {
+    gap: 8px;
+    justify-content: center;
+  }
+  .replay-actions a,
+  .replay-actions button {
+    padding: 0 9px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .rates {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+  }
+  .replay-track {
+    gap: 5px;
+  }
+  .replay-track span {
+    font-size: 12px;
+  }
+}
+.camera-start {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 92vw;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: #202528;
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  border-radius: 10px;
+  z-index: 3;
+  box-shadow: 0 4px 24px #0005;
+}
+.camera-start strong {
+  font-size: 1rem;
+  font-weight: 580;
+}
+.camera-start span {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+  max-width: 28ch;
+}
+.camera-start button {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+}
+.starting-icon,
+.camera-idle svg {
+  color: var(--accent);
+}
+.idle-status {
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-align: center;
+}
+.replay-actions .next-take {
+  background: #edf1f2;
+  color: #141719;
+  font-weight: 600;
+}
+.replay-actions .next-take:hover:enabled {
+  color: #141719;
+  background: #ffda58;
+}
+@media (max-width: 740px) {
+  .replay-actions {
+    gap: 6px;
+  }
+  .replay-actions .next-take,
+  .replay-actions .camera-idle {
+    font-size: 13px;
+  }
+  .replay-actions .next-take svg,
+  .replay-actions .camera-idle svg {
+    display: none;
+  }
+}

@@ -1,183 +1,387 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRecording } from './Recording.jsx'
+import { ControlHint } from './ControlHint.jsx'
+import React, {
+  useState,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  BookOpen,
+  ArrowLeft,
+  ArrowRight,
+  ArrowLeftRight,
+  RotateCcw,
+  RotateCw,
   Maximize,
   Minimize,
   Play,
   Pause,
   Square,
-  RotateCcw,
-  ChevronDown,
+  TimerReset,
+  SlidersHorizontal,
+  PanelLeftClose,
+  BookOpen,
   X,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
+import './recording.css'
 import {
   advance,
+  displaySeconds,
   directions,
+  geometry,
+  figureEight,
   paths,
   position,
+  phaseAt,
   preset,
-  presets,
+  redirect,
 } from './practice.js'
 
-function Slider({ label, value, min, max, step, display, update, disabled }) {
+const initial = () => ({ phase: 0, elapsed: 0 })
+const format = (s) =>
+  [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':')
+const speedLabels = {
+  'Constant speed': 'Constant',
+  'Variable speed': 'Variable',
+}
+const symbols = {
+  Clockwise: RotateCw,
+  Counterclockwise: RotateCcw,
+  'Back and forth': ArrowLeftRight,
+}
+function Button({ name, children, ...props }) {
+  return (
+    <button type="button" aria-label={name} {...props}>
+      {children}
+    </button>
+  )
+}
+function Slider({ label, value, unit, min, max, step, update, disabled }) {
+  const display = value === null ? 'Unlimited' : value + unit
   return (
     <label className="slider">
       {label}
-      <output>{display}</output>
+      <span className="value" aria-hidden="true">
+        {display}
+      </span>
       <input
-        aria-label={label}
         type="range"
-        {...{ min, max, step, value, disabled }}
-        aria-valuetext={display}
-
+        aria-label={label}
+        aria-valuetext={display
+          .replace('×', ' times normal speed')
+          .replace(' px', ' pixels')
+          .replace(' sec', ' seconds')}
+        {...{ min, max, step, disabled }}
+        value={value ?? 0}
         onChange={(e) => update(+e.target.value)}
       />
     </label>
   )
 }
-
-function Choice({ label, options, value, update, disabled }) {
+function Shape({ name }) {
+  const quadrant = name.endsWith('quadrant')
   return (
-    <label>
-      {label}
-      <span className="select">
-        <span aria-hidden="true">{value}</span>
-        <select
-          aria-label={label}
-          value={value}
-          onChange={(e) => update(e.target.value)}
-          disabled={disabled}
-        >
-          {options.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-        <ChevronDown />
-      </span>
-    </label>
+    <svg aria-hidden="true" viewBox="-1.3 -1.3 2.6 2.6">
+      {quadrant && <circle r="1" opacity=".72" strokeDasharray=".12 .18" />}
+      <path d={paths[name]} strokeWidth={quadrant ? '.24' : '.15'} />
+    </svg>
   )
 }
 
-const initial = () => ({ elapsed: 0, phase: 0 })
-const format = (s) =>
-  [Math.floor(s / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':')
 function App() {
   const [settings, set] = useState(preset)
   const [status, statusTo] = useState('Ready')
-  const [remaining, timeTo] = useState(preset.duration)
+  const [time, timeTo] = useState(0)
+  const [hidden, hide] = useState(false)
   const [expanded, expand] = useState(false)
   const [guide, showGuide] = useState(true)
-  const [radius, resize] = useState(1)
+  const [bounds, measure] = useState({ width: 1, height: 1, rail: 0 })
+  const reference = useRef()
+  const playButton = useRef(null)
+  const wasReviewing = useRef(false)
   const stage = useRef(),
     field = useRef(),
-    line = useRef(),
+    left = useRef(),
     target = useRef(),
-    help = useRef(),
-    menu = useRef()
-
+    line = useRef(),
+    help = useRef()
+  const holdStart = useRef(null)
   const clock = useRef(initial()),
-    drag = useRef(null)
-  const { path, direction, mode, size, range, speed, duration } = settings
-  const running = status === 'Running',
-    active = running || status === 'Paused'
-  const manual = mode === 'Manual'
+    drag = useRef(null),
+    held = useRef(0)
+  const { path, direction, size, speed, range, duration } = settings
+  const running = status === 'Running' || status === 'Manual'
+  const active = running || status === 'Paused'
+  const { x, y } = geometry(bounds.width, bounds.height, settings, bounds.rail)
+  const horizontal = path === 'Horizontal'
+  const diagonal = path.startsWith('Diagonal')
+  const [countdown, setCountdown] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+  const pending = useRef(null)
+  const counting = seconds > 0
+  const action = counting
+    ? 'Cancel countdown'
+    : running
+      ? 'Pause'
+      : status === 'Paused'
+        ? 'Resume'
+        : 'Play'
   const options = directions(path)
+
+  const capture = useRecording(
+    () => {
+      held.current = 0
+      drag.current = null
+      statusTo((old) => (old === 'Complete' ? old : 'Stopped'))
+    },
+    pause,
+    () => {
+      reset()
+      begin('Running')
+      stage.current.scrollTop = 0
+      window.scrollTo(0, 0)
+    },
+  )
+  const configuringDisabled = counting || capture.finishing
+  const reviewing = !!capture.player
+  useLayoutEffect(() => {
+    if (wasReviewing.current && !reviewing)
+      playButton.current?.focus({ preventScroll: true })
+    wasReviewing.current = reviewing
+  }, [reviewing])
+
+  function begin(mode) {
+    if (!capture.ready || !countdown) return statusTo(mode)
+    pending.current = mode
+    setSeconds(3)
+  }
+
+  function cancelCountdown() {
+    if (!pending.current) return
+    pending.current = null
+    held.current = 0
+    setSeconds(0)
+  }
+
+  useEffect(() => {
+    if (!counting) return
+    if (!capture.ready || capture.player) return cancelCountdown()
+    const timer = setTimeout(() => {
+      const mode = pending.current
+      if (!mode || document.hidden) return cancelCountdown()
+      if (seconds > 1) return setSeconds(seconds - 1)
+      pending.current = null
+      setSeconds(0)
+      statusTo(mode)
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [seconds, capture.ready, !!capture.player])
 
   function reset(next = settings) {
     clock.current = initial()
+    held.current = 0
+    drag.current = null
+    timeTo(next.duration ?? 0)
     statusTo('Ready')
-    timeTo(next.duration)
     set(next)
   }
   function change(key, value) {
     const next = { ...settings, [key]: value }
-    if (key === 'path') next.direction = directions(value)[0]
-    if (['path', 'duration', 'direction', 'mode'].includes(key)) reset(next)
-    else set(next)
+    if (key === 'path') {
+      const allowed = directions(value)
+      if (!active || !allowed.includes(direction)) next.direction = allowed[0]
+      if (!active) return reset(next)
+    }
+    if (key === 'duration') {
+      if (!active) return reset(next)
+      clock.current.timerStart = clock.current.elapsed
+      timeTo(displaySeconds(clock.current, value))
+    }
+    if (next.direction !== direction || next.motion !== settings.motion) {
+      clock.current.phase = redirect(
+        clock.current.phase,
+        direction,
+        next.direction,
+        settings.motion,
+        next.motion,
+      )
+    }
+    set(next)
+  }
+  function pause() {
+    cancelCountdown()
+    held.current = 0
+    drag.current = null
+    if (running) statusTo('Paused')
   }
   function toggle() {
+    if (capture.waiting || capture.finishing) return
+    if (counting || running) return pause()
     if (!active) reset()
-
-    statusTo(running ? 'Paused' : 'Running')
+    begin('Running')
   }
+  function hold(sign) {
+    if (counting || capture.waiting || capture.finishing) return
+    if (!active) reset()
+    holdStart.current = { ...clock.current }
+    held.current = sign
+    begin('Manual')
+  }
+  function stepTarget(sign, phase) {
+    const fraction = position(phase, direction, settings.motion) + sign / 40
+    const point =
+      options.length === 1
+        ? Math.max(0, Math.min(1, fraction))
+        : ((fraction % 1) + 1) % 1
+    clock.current.phase = phaseAt(point, direction, settings.motion)
+    draw()
+  }
+  function release(sign, allowStep = true) {
+    if (held.current === sign) {
+      if (pending.current) return cancelCountdown()
+      const start = holdStart.current
+      if (allowStep && start && clock.current.elapsed - start.elapsed < 0.12)
+        stepTarget(sign, start.phase)
+      held.current = 0
+      statusTo((old) => (old === 'Manual' ? 'Paused' : old))
+    }
+  }
+  // Measure the figure eight at its displayed aspect ratio so equal distances
+  // along the path take equal time even on a narrow screen.
+  const eight = path === 'Figure eight'
+  const curve = eight ? figureEight(x, y) : paths[path]
+  const view = React.useMemo(
+    () => ({
+      name: path,
+      scaleX: eight ? 1 : x,
+      scaleY: eight ? 1 : y,
+      width: bounds.width,
+      height: bounds.height,
+      size,
+      curve,
+      transform: eight ? undefined : `scale(${x} ${y})`,
+    }),
+    [path, bounds, size, curve, eight, x, y],
+  )
   function draw() {
-    const route = line.current
-    const point = route.getPointAtLength(
-      position(clock.current.phase, direction) * route.getTotalLength(),
+    const lineNode = line.current
+    const p = lineNode.getPointAtLength(
+      position(clock.current.phase, direction, settings.motion) *
+        lineNode.getTotalLength(),
     )
+    capture.sample(eight ? p.x : p.x * x, eight ? p.y : p.y * y, view, running)
     target.current.setAttribute(
       'transform',
-      `translate(${point.x * radius} ${point.y * radius})`,
+      `translate(${eight ? p.x : p.x * x} ${eight ? p.y : p.y * y})`,
     )
   }
-
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(
-      ([
-        {
-          contentRect: { width, height },
-        },
-      ]) => {
-        resize(
-          Math.max(1, ((Math.min(width, height) - size - 32) * range) / 200),
-        )
-      },
-    )
+    function read() {
+      const { width, height } = field.current.getBoundingClientRect()
+      const rail = left.current.getBoundingClientRect()
+      measure({
+        width,
+        height,
+        rail:
+          rail.top < field.current.getBoundingClientRect().bottom && rail.width
+            ? rail.right + 8
+            : 0,
+      })
+    }
+    const observer = new ResizeObserver(read)
     observer.observe(field.current)
+    observer.observe(left.current)
+    read()
     return () => observer.disconnect()
-  }, [range, size])
+  }, [path, expanded])
 
   useLayoutEffect(() => {
+    if (capture.player) return
+    if (status === 'Complete' && capture.recording) capture.finish()
+    else capture.sync(running)
     draw()
-    if (!running) return
-    const length = line.current.getTotalLength()
-    let last = performance.now(),
-      frame
+  }, [settings, status, view, capture.phase, !!capture.player])
+
+  // Read the latest controls without restarting the clock on each slider input.
+  const stepFrame = useEffectEvent((seconds) => {
+    const length = (eight ? reference : line).current.getTotalLength()
+    const done = advance(clock.current, seconds, settings, length, held.current)
+    draw()
+    timeTo(displaySeconds(clock.current, duration))
+    if (done) {
+      held.current = 0
+      statusTo('Complete')
+    }
+    return done
+  })
+
+  useLayoutEffect(() => {
+    if (!running || capture.player) return
+    let last = performance.now()
+    let frame
     function tick(now) {
-      const done = advance(
-        clock.current,
-        Math.max(0, now - last) / 1000,
-        settings,
-        length,
-      )
+      const seconds = Math.max(0, now - last) / 1000
       last = now
-      draw()
-      timeTo(Math.ceil(duration - clock.current.elapsed))
-      if (done) statusTo('Complete')
-      else frame = requestAnimationFrame(tick)
+      if (!stepFrame(seconds)) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [settings, status, radius])
+  }, [running, !!capture.player])
 
   useEffect(() => {
-    function visibility() {
-      if (document.hidden)
-        statusTo((old) => (old === 'Running' ? 'Paused' : old))
+    function down(e) {
+      if (
+        document.querySelector('.player,dialog[open]') ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.target.matches('input[type=range]')
+      )
+        return
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault()
+        if (!e.repeat) hold(e.key === 'ArrowRight' ? 1 : -1)
+      } else if (e.code === 'Space' && !e.target.matches('button,input')) {
+        e.preventDefault()
+        if (!e.repeat) toggle()
+      }
     }
-    function fullscreen() {
+    function up(e) {
+      if (e.key === 'ArrowLeft') release(-1)
+      if (e.key === 'ArrowRight') release(1)
+    }
+    function blur() {
+      if (held.current || document.hidden || drag.current) pause()
+    }
+    function screen() {
       expand(!!document.fullscreenElement)
     }
     function escape(e) {
+      if (e.key === 'Escape' && counting) return cancelCountdown()
       if (
         e.key === 'Escape' &&
         !document.fullscreenElement &&
-        !document.querySelector('dialog[open]')
+        !help.current.open
       )
         expand(false)
     }
-    document.addEventListener('visibilitychange', visibility)
-    document.addEventListener('fullscreenchange', fullscreen)
-    document.addEventListener('keydown', escape)
+    const listeners = [
+      [window, 'keydown', down],
+      [window, 'keyup', up],
+      [window, 'blur', blur],
+      [document, 'visibilitychange', blur],
+      [document, 'fullscreenchange', screen],
+      [window, 'keydown', escape],
+    ]
+    for (const [el, type, fn] of listeners) el.addEventListener(type, fn)
     return () => {
-      document.removeEventListener('visibilitychange', visibility)
-      document.removeEventListener('fullscreenchange', fullscreen)
-      document.removeEventListener('keydown', escape)
+      for (const [el, type, fn] of listeners) el.removeEventListener(type, fn)
     }
-  }, [])
+  }, [settings, status, capture.phase, countdown, counting])
 
   async function fullscreen() {
     if (document.fullscreenElement) return document.exitFullscreen()
@@ -186,258 +390,459 @@ function App() {
     try {
       await stage.current.requestFullscreen?.()
     } catch {
-      /* retain viewport layout */
+      /* Use the viewport fallback. */
     }
   }
-  function openDialog(ref) {
-    if (running) statusTo('Paused')
-    ref.current.showModal()
-  }
-  function move(delta) {
-    if (!running || !manual) return
-    clock.current.phase += delta
+  function scrub(e) {
+    if (!drag.current) return
+    const delta =
+      (e.clientX - drag.current.x) / (field.current.clientWidth * 0.7)
+    if (!drag.current.started) {
+      const dx = Math.abs(e.clientX - drag.current.x)
+      if (dx < 5 || dx <= Math.abs(e.clientY - drag.current.y)) return
+      drag.current.started = true
+      held.current = 0
+      if (!active) {
+        clock.current = initial()
+        timeTo(duration ?? 0)
+      }
+      statusTo('Paused')
+    }
+    const fraction = drag.current.point + delta
+    const point =
+      options.length === 1
+        ? Math.min(1, Math.max(0, fraction))
+        : ((fraction % 1) + 1) % 1
+    clock.current.phase = phaseAt(point, direction, settings.motion)
     draw()
   }
-  const [hidden, hide] = useState(false)
-  const StartIcon = running ? Pause : Play
-  return (
-    <>
-      <main
-        ref={stage}
-        aria-label="Visual Trainer"
-        className={hidden ? 'minimal' : 'setup'}
+  function arrow(sign) {
+    const Icon = sign < 0 ? ArrowLeft : ArrowRight
+    return (
+      <Button
+        name={sign < 0 ? 'Hold to move backward' : 'Hold to move forward'}
+        className={
+          status === 'Manual' && held.current === sign ? 'hold pressed' : 'hold'
+        }
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          hold(sign)
+        }}
+        onPointerUp={() => release(sign)}
+        onPointerCancel={() => release(sign, false)}
+        onLostPointerCapture={() => release(sign, false)}
+        onKeyDown={(e) => {
+          if ([' ', 'Enter'].includes(e.key)) {
+            e.preventDefault()
+            if (!e.repeat) hold(sign)
+          }
+        }}
+        onKeyUp={(e) => {
+          if ([' ', 'Enter'].includes(e.key)) release(sign)
+        }}
+        onBlur={() => release(sign, false)}
+        onClick={(e) => {
+          if (counting || e.detail !== 0 || held.current) return
+          if (!active) reset()
+          stepTarget(sign, clock.current.phase)
+          statusTo('Paused')
+        }}
       >
-        <section>
-          <header>
-            <div className="choices">
-              {' '}
-              <Choice
-                label="Path"
-
-                options={Object.keys(paths)}
-                value={path}
-                disabled={active}
-                update={(v) => change('path', v)}
+        <Icon />
+      </Button>
+    )
+  }
+  const readyToRecord =
+    capture.ready && !running && !counting && !capture.player
+  const transport = (
+    <div className="transport" role="group" aria-label="Session controls">
+      <div className="mobile-hold">{arrow(-1)}</div>
+      <Button
+        name="Reset"
+        disabled={configuringDisabled || capture.recording}
+        onClick={() => reset()}
+      >
+        <TimerReset />
+      </Button>
+      <Button
+        disabled={capture.waiting || capture.finishing}
+        ref={playButton}
+        name={action}
+        aria-description={
+          readyToRecord ? 'Press Play to start recording.' : undefined
+        }
+        className="play"
+        onClick={toggle}
+      >
+        {counting ? <X /> : running ? <Pause /> : <Play />}
+      </Button>
+      <Button
+        name="Stop"
+        aria-description={
+          capture.recording
+            ? running
+              ? 'Press Stop to end the recording.'
+              : 'Press Resume to continue. Press Stop to review the take.'
+            : undefined
+        }
+        disabled={!active && !counting}
+        onClick={() => {
+          held.current = 0
+          if (counting) return cancelCountdown()
+          if (capture.recording) capture.finish()
+          else statusTo('Stopped')
+        }}
+      >
+        <Square />
+      </Button>
+      <div className="mobile-hold">{arrow(1)}</div>
+    </div>
+  )
+  const tools = (
+    <nav aria-label="Practice tools">
+      {capture.button}
+      <Button
+        aria-haspopup="dialog"
+        name="Practice guide"
+        onClick={() => {
+          pause()
+          help.current.showModal()
+        }}
+      >
+        <BookOpen />
+      </Button>
+      <Button
+        aria-expanded={!hidden}
+        aria-controls="movement adjustments"
+        name={hidden ? 'Show options' : 'Hide options'}
+        onClick={() => hide(!hidden)}
+      >
+        {hidden ? <SlidersHorizontal /> : <PanelLeftClose />}
+      </Button>
+      <Button
+        name={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
+        onClick={fullscreen}
+      >
+        {expanded ? <Minimize /> : <Maximize />}
+      </Button>
+    </nav>
+  )
+  const timeDisplay = (
+    <div className="time">
+      <span
+        role="timer"
+        aria-label={duration === null ? 'Elapsed time' : 'Time remaining'}
+      >
+        {format(time)}
+      </span>
+      <span role="status">
+        {counting
+          ? `Recording in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+          : capture.recording
+            ? running
+              ? 'Recording'
+              : 'Recording paused'
+            : capture.ready
+              ? 'Camera on'
+              : capture.waiting
+                ? 'Connecting'
+                : capture.finishing
+                  ? 'Saving video'
+                  : status === 'Manual'
+                    ? 'Manual control'
+                    : status}
+      </span>
+    </div>
+  )
+  const directionButtons = (
+    <div className="directions" role="group" aria-label="Direction">
+      {Object.entries(symbols).map(([name, Icon]) => (
+        <Button
+          key={name}
+          name={name}
+          disabled={!options.includes(name)}
+          aria-pressed={direction === name}
+          onClick={() => change('direction', name)}
+        >
+          <Icon />
+        </Button>
+      ))}
+    </div>
+  )
+  return (
+    <main
+      ref={stage}
+      className={[
+        capture.player ? 'reviewing' : '',
+        capture.ready || capture.recording ? 'camera-on' : '',
+        hidden ? 'hidden' : '',
+        expanded ? 'expanded' : '',
+        horizontal ? 'horizontal' : '',
+        path === 'Vertical' || diagonal ? 'tall' : '',
+        diagonal ? (path === 'Diagonal up' ? 'up' : 'down') : '',
+      ].join(' ')}
+    >
+      <div
+        className="field"
+        ref={field}
+        role="img"
+        aria-label={`${path}. ${direction}. ${settings.motion}. The target diameter is ${size} pixels.`}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return
+          if (counting) return
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            point: position(clock.current.phase, direction, settings.motion),
+          }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={scrub}
+        onLostPointerCapture={() => (drag.current = null)}
+      >
+        {capture.underlay}
+        {counting && (
+          <div className="countdown" aria-hidden="true">
+            {seconds}
+          </div>
+        )}
+        <svg width="100%" height="100%" aria-hidden="true">
+          {eight && (
+            <defs>
+              <path ref={reference} d={paths[path]} />
+            </defs>
+          )}
+          <svg x="50%" y="50%" overflow="visible">
+            <g opacity={guide ? 1 : 0} fill="none" stroke="#858f93">
+              <path
+                ref={line}
+                d={curve}
+                transform={eight ? undefined : `scale(${x} ${y})`}
+                strokeWidth="1.75"
+                vectorEffect="non-scaling-stroke"
               />
-              <Choice
-                label="Direction"
-
-                options={options}
-                value={direction}
-                disabled={active || options.length === 1}
-                update={(v) => change('direction', v)}
+              {!running && <path d="M-6 0H6 M0 -6V6" />}
+            </g>
+            <g ref={target}>
+              <circle
+                r={size / 2}
+                fill="#ffda58"
+                stroke="#141719"
+                strokeWidth="1.5"
               />
-              <Choice
-                label="Mode"
-                options={['Automatic', 'Manual']}
-                value={mode}
-                disabled={active}
-                update={(v) => change('mode', v)}
-              />
-            </div>
-            <nav>
-              <button className="presets" onClick={() => openDialog(menu)}>
-                Presets
-                <ChevronDown />
-              </button>
-              <button
-                aria-label="Practice guide"
-                title="Practice guide"
-                onClick={() => openDialog(help)}
-              >
-                <BookOpen />
-              </button>
-              <button className="visibility" onClick={() => hide(!hidden)}>
-                {hidden ? 'Show options' : 'Hide options'}
-              </button>
-              <button
-                title={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
-                onClick={fullscreen}
-                aria-label={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
-              >
-                {expanded ? <Minimize /> : <Maximize />}
-              </button>
-            </nav>
-          </header>
-          <div
-            className="field"
-            ref={field}
-            tabIndex={manual ? 0 : undefined}
-            aria-label={
-              manual
-                ? 'Drag horizontally or use the left and right arrow keys'
-                : undefined
-            }
-            style={{ touchAction: manual && running ? 'none' : 'auto' }}
-            onKeyDown={(e) => {
-              if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-                e.preventDefault()
-                move(e.key === 'ArrowLeft' ? -0.025 : 0.025)
-              }
-            }}
-            onPointerDown={(e) => {
-              if (!manual || !running) return
-              e.currentTarget.setPointerCapture(e.pointerId)
-              drag.current = e.clientX
-            }}
-            onLostPointerCapture={() => (drag.current = null)}
-            onPointerMove={(e) => {
-              if (drag.current === null) return
-              move(
-                (e.clientX - drag.current) / (field.current.clientWidth * 0.7),
+            </g>
+          </svg>
+        </svg>
+      </div>
+      <div className="mobile-row">
+        {timeDisplay}
+        {capture.reviewButton}
+        {transport}
+        {tools}
+        {hidden && options.length > 1 && (
+          <Button
+            className="reverse"
+            name="Reverse direction"
+            onClick={() =>
+              change(
+                'direction',
+                direction === 'Clockwise' ? 'Counterclockwise' : 'Clockwise',
               )
-              drag.current = e.clientX
-            }}
+            }
           >
-            <svg width="100%" height="100%" aria-hidden="true">
-              <svg x="50%" y="50%" overflow="visible">
-                <g opacity={guide ? 1 : 0} fill="none" stroke="#606769">
-                  <path
-                    ref={line}
-                    d={paths[path]}
-                    transform={`scale(${radius})`}
-                    strokeWidth="1.25"
-
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  {!running && <path d="M-7 0H7 M0 -7V7" strokeWidth="1.5" />}
-                </g>
-                <g ref={target}>
-                  <circle r={size / 2} fill="#ffda58" />
-                </g>
-              </svg>
-            </svg>
+            {direction === 'Clockwise' ? <RotateCcw /> : <RotateCw />}
+          </Button>
+        )}
+      </div>
+      <aside id="movement" className="left" ref={left} aria-label="Movement">
+        <div className="paths">
+          <h1>
+            <span className="sr-only">Visual Trainer. Selected path. </span>
+            {path}
+          </h1>
+          <div className="shapes" role="group" aria-label="Path">
+            {Object.keys(paths).map((name) => (
+              <Button
+                key={name}
+                name={name}
+                disabled={configuringDisabled}
+                aria-pressed={path === name}
+                onClick={() => change('path', name)}
+              >
+                <Shape name={name} />
+              </Button>
+            ))}
           </div>
-
-          {manual && <div className="hint">Drag left or right</div>}
-          <div className="adjustments">
-            {' '}
-            <Slider
-              label="Speed"
-              min={0.5}
-              max={3}
-              step={0.25}
-              value={speed}
-              disabled={manual}
-              display={manual ? 'Manual' : speed === 1 ? 'Slow' : speed + '×'}
-              update={(v) => change('speed', v)}
-            />
-            <Slider
-              label="Movement range"
-              min={20}
-              max={100}
-              step={5}
-              value={range}
-              display={range + '%'}
-              update={(v) => change('range', v)}
-            />
-            <Slider
-              label="Target size"
-              min={12}
-              max={64}
-              step={2}
-              value={size}
-              display={size + ' px'}
-              update={(v) => change('size', v)}
-            />
-            <Slider
-              label="Duration"
-              min={5}
-              max={120}
-              step={5}
-              value={duration}
-              disabled={active}
-              display={duration + ' sec'}
-              update={(v) => change('duration', v)}
-            />
+        </div>
+        <div className="movement">
+          <h2>Direction</h2>
+          {directionButtons}
+          <div className="hold-group">
+            <h2>Hold to move</h2>
+            <div>
+              {arrow(-1)}
+              {arrow(1)}
+            </div>
           </div>
-          <footer>
-            <div className="time">
-              {format(remaining)}
-              <small role="status">{status}</small>
-            </div>
-            <div className="controls">
-              <button className="primary" onClick={toggle}>
-                <StartIcon fill="currentColor" />
-                {running ? 'Pause' : status === 'Paused' ? 'Resume' : 'Start'}
-              </button>
-              <button onClick={() => reset()}>
-                <RotateCcw />
-                Reset
-              </button>
-              <button disabled={!active} onClick={() => statusTo('Stopped')}>
-                <Square fill="currentColor" />
-                Stop
-              </button>
-            </div>
+        </div>
+      </aside>
+      <aside id="adjustments" className="right" aria-label="Adjustments">
+        <div className="upper">
+          <div className="pace" role="group" aria-label="Speed pattern">
+            {Object.entries(speedLabels).map(([motion, label]) => (
+              <Button
+                key={motion}
+                name={label}
+                aria-pressed={settings.motion === motion}
+                onClick={() => change('motion', motion)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Slider
+            label="Speed"
+            min={0.5}
+            max={3}
+            step={0.25}
+            value={speed}
+            unit="×"
+            update={(v) => change('speed', v)}
+          />
+          <Slider
+            label="Movement range"
+            min={20}
+            max={100}
+            step={5}
+            value={range}
+            unit="%"
+            update={(v) => change('range', v)}
+          />
+          {(capture.ready || capture.recording) && (
             <label className="switch">
               <input
                 type="checkbox"
-                checked={guide}
-                onChange={(e) => showGuide(e.target.checked)}
+                aria-label="3-second countdown"
+                checked={countdown}
+                onChange={(e) => {
+                  cancelCountdown()
+                  setCountdown(e.target.checked)
+                }}
               />
-              Show path
+              3-second countdown
             </label>
-          </footer>
-        </section>
-        <dialog ref={menu} aria-label="Presets">
-          <button
-            className="close"
-            aria-label="Close"
-            onClick={() => menu.current.close()}
-          >
-            <X />
-          </button>
-          <h2>Presets</h2>
-          <p>
-            Choose a preset to reset the session. Use Path to select any route.
-          </p>
-          {Object.entries(presets).map(([name, s]) => (
-            <button
-              className="option"
-              key={name}
-              onClick={() => {
-                reset(s)
-                menu.current.close()
-              }}
-            >
-              {name}
-            </button>
-          ))}
-        </dialog>
-        <dialog ref={help} aria-label="Practice guide">
-          <button
-            className="close"
-            aria-label="Close"
-            onClick={() => help.current.close()}
-          >
-            <X />
-          </button>
-          <h2>Practice guide</h2>
-          <p>
-            Keep your head centered. Follow the target with your eyes. Reduce
-            the movement range if your head starts to turn.
-          </p>
-          <p>
-            For an upper-left arc, open Presets and choose Upper-left pursuit.
-            The target travels between the left and top of the circle.
-          </p>
-          <p>
-            In Manual mode, press Start. Drag left or right across the practice
-            area, or focus it and use the arrow keys. Reverse your drag to
-            reverse the target.
-          </p>
-          <p>
-            Pause to take a break. Stop ends the session. Reset returns the
-            target and timer to the start.
-          </p>
-          <p>
-            This tool is for singing practice only. It does not diagnose or
-            treat medical conditions.
-          </p>
-        </dialog>
-      </main>
-    </>
+          )}
+        </div>
+        <div className="lower">
+          <Slider
+            label="Target size"
+            min={12}
+            max={64}
+            step={2}
+            value={size}
+            unit=" px"
+            update={(v) => change('size', v)}
+          />
+          <Slider
+            label="Duration"
+            min={0}
+            max={120}
+            step={5}
+            value={duration}
+            unit=" sec"
+            disabled={configuringDisabled}
+            update={(v) => change('duration', v || null)}
+          />
+          {capture.settings}
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={guide}
+              onChange={(e) => showGuide(e.target.checked)}
+            />
+            Show path
+          </label>
+        </div>
+      </aside>
+      {capture.notice}
+      {capture.player}
+      <ControlHint
+        key={`${action}-${capture.phase}`}
+        recordingHint={readyToRecord || capture.recording}
+      />
+      <dialog ref={help} aria-label="Practice guide">
+        <Button name="Close" onClick={() => help.current.close()}>
+          <X />
+        </Button>
+        <h2>Practice guide</h2>
+        <h3>Move the target</h3>
+        <p>
+          Select a path. Press Play to start. Follow the target with your eyes.
+          Reduce the movement range if you start to turn your head.
+        </p>
+        <p>
+          <strong>Constant</strong> keeps the target at one speed. With{' '}
+          <strong>Variable</strong>, the target slows down before it changes
+          direction. On a loop, it speeds up and slows down once per lap.
+        </p>
+        <p>
+          For a circle or figure eight, select Clockwise, Counterclockwise or
+          Back and forth. On a line or arc, the target reverses at each end.
+        </p>
+        <h3>Control the session</h3>
+        <p>
+          Press Pause to hold the target in place. Press Resume to continue from
+          that point. Press Stop to end the session.
+        </p>
+        <p>
+          Change the path or speed at any time during practice. Set Duration to
+          change the time remaining. Select Unlimited to show elapsed practice
+          time.
+        </p>
+        <p>
+          Press Reset to return the target and timer to the start. You cannot
+          reset during a recording.
+        </p>
+        <h3>Move the target manually</h3>
+        <p>
+          Hold the left or right arrow to move the target. Release the arrow to
+          pause. Tap an arrow for one step. You can also drag across the
+          practice area.
+        </p>
+        <p>
+          Press Tab to move between controls. When a slider has focus, use the
+          arrow keys to adjust it. Press Escape to close a tooltip.
+        </p>
+        <h3>Record a take</h3>
+        <p>
+          Select Turn camera on. Press Play or hold an arrow to record video
+          without audio. For time to get into position, select 3-second
+          countdown before you start.
+        </p>
+        <p>
+          Press Pause to suspend recording. You can change settings while
+          recording or paused. Press Resume to continue the same take.
+        </p>
+        <p>
+          Press Stop to review the take. The camera stays on for the next take.
+          Switching tabs stops the recording and turns off the camera.
+        </p>
+        <h3>Save a take</h3>
+        <p>
+          Select Download video before you reload or close this tab. The trainer
+          keeps recordings only in this tab.
+        </p>
+        <p>
+          The video includes the path and target. Preview opacity and playback
+          speed do not change the saved video.
+        </p>
+        <p>
+          This trainer supports singing practice. It does not diagnose or treat
+          medical conditions.
+        </p>
+      </dialog>
+    </main>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)
