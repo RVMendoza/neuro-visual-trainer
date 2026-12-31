@@ -102,13 +102,19 @@ async function run(frame, log) {
     control('Constant')?.getAttribute('aria-pressed') === 'true',
     'Default speed pattern',
   )
+  check(
+    find('#practice-intro') && control('Play').textContent === 'Play',
+    'Missing instructions or Play label',
+  )
   await click('Variable')
   check(
     control('Variable').getAttribute('aria-pressed') === 'true',
     'Variable selection',
   )
   await click('Constant')
-  await click('Play')
+  await click('Start practice')
+  check(status() === 'Running', 'Start practice did not start movement')
+  check(!find('#practice-intro'), 'Instructions stayed visible during movement')
   const issues = new Set()
   // Reproduce a slider drag by delivering one change per display frame.
   const start = performance.now()
@@ -120,6 +126,7 @@ async function run(frame, log) {
   if (timer() === '00:00') issues.add('Slider edits lost practice time')
   await until(() => timer() !== '00:00', 'Timer did not start')
   await click('Pause')
+  check(!find('#practice-intro'), 'Instructions returned on pause')
   const point = () => find('.field circle').getBoundingClientRect().toJSON()
   const before = JSON.stringify(point())
   await click('Hide options')
@@ -130,7 +137,8 @@ async function run(frame, log) {
   await click('Stop')
   await click('Reset')
   check(timer() === '00:00', 'Reset did not clear the timer')
-  log('PASS Practice, pause, hide, resume and reset')
+  check(!find('#practice-intro'), 'Instructions returned after reset')
+  log('PASS Instructions, practice, pause, hide, resume and reset')
   let allow
   camera.waitForPermission = new Promise((resolve) => {
     allow = resolve
@@ -230,7 +238,7 @@ async function run(frame, log) {
   let yellow = 0
   for (let i = 0; i < pixels.length; i += 4)
     if (pixels[i] > 210 && pixels[i + 1] > 170 && pixels[i + 2] < 140) yellow++
-  check(yellow > 100, 'Missing yellow target in the encoded video')
+  check(yellow > 100, 'Missing target in the encoded video')
   check(
     video.duration > 1.7 && video.duration < 3.5,
     'Unexpected video duration ' + video.duration,
@@ -274,6 +282,20 @@ async function run(frame, log) {
   await tick()
   if (win.document.activeElement !== control('Recording'))
     issues.add('Take selector lost focus')
+  // Simulate the iPhone share menu for the final synthetic take only.
+  // Never invoke the system share menu or save a file during a test.
+  let sharedFile
+  Object.defineProperties(win.navigator, {
+    userAgent: { value: 'iPhone' },
+    canShare: { value: ({ files }) => files.length === 1 },
+    share: {
+      value: async ({ files }) => {
+        if (sharedFile) throw new Error('Share unavailable')
+        sharedFile = files[0]
+        throw new win.DOMException('Cancelled', 'AbortError')
+      },
+    },
+  })
   await click('Record next take')
   await until(() => timer() === '00:04', 'Third take did not start')
   await click('Pause')
@@ -282,6 +304,36 @@ async function run(frame, log) {
     () => control('Recording')?.options.length === 3,
     'Stopping a paused take lost the clip',
   )
+  const save = find('a[download]')
+  check(
+    save.textContent.trim() === 'Save video' && all('a[download]').length === 1,
+    'Expected one Save video action',
+  )
+  if (save.download.endsWith('.mp4')) {
+    check(
+      find('#save-hint')?.textContent.includes('Photos'),
+      'Missing Photos instructions',
+    )
+    save.click()
+    await tick()
+    const encoded = await (await win.fetch(save.href)).blob()
+    check(
+      sharedFile.name === save.download &&
+        sharedFile.size === encoded.size &&
+        sharedFile.type === 'video/mp4',
+      'Wrong file for Photos',
+    )
+    check(
+      find('#save-hint').textContent.includes('Photos'),
+      'Cancellation changed save behavior',
+    )
+    save.click()
+    await until(
+      () => find('#save-hint').textContent.includes('again'),
+      'Missing download fallback',
+    )
+    log('PASS Simulated Photos handoff, cancellation and file fallback')
+  }
   await click('Discard')
   await click('Keep take')
   check(control('Recording').options.length === 3, 'Keep discarded a take')

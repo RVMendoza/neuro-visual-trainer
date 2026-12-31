@@ -2,7 +2,7 @@
 
 [Open Visual Trainer](https://rvmendoza.github.io/neuro-visual-trainer/) in your browser. No installation is required.
 
-Visual Trainer is a browser app for anyone who wants to practice visual tracking. Follow a moving yellow target with your eyes. Adjust the path, speed and movement range to suit your exercise.
+Visual Trainer is a browser app for anyone who wants to practice visual tracking. Follow a moving target with your eyes. Adjust the path, speed and movement range to suit your exercise.
 
 Stefan Weiner’s coaching and Andrew Byrne’s book *The Singing Athlete* inspired the app. You can practice visual tracking on its own or combine it with an activity such as singing.
 
@@ -77,11 +77,13 @@ Switching tabs stops the recording and turns off the camera.
 
 ## Review and save a take
 
-**Download each take you want to keep before you reload or close the tab.** The trainer keeps recordings in browser memory. It does not upload them. Long takes and multiple recordings use more memory.
+**Save each take you want to keep before you reload or close the tab.** The trainer keeps recordings in browser memory. It does not upload them. Long takes and multiple recordings use more memory.
 
 1. If you have several takes, select the take you want to review.
 2. Select **Play video**. Playback starts at 1×. Select 0.5× or 0.25× to review the movement in slow motion.
-3. Select **Download video** to save the take. The file includes the target and path. Playback speed does not change the file. The browser determines the video format.
+3. Select **Save video**. On supported iPhones and iPads, choose **Save Video** in the share menu to add the take to Photos. Choose **Save to Files** to save a file instead. On other devices, the browser downloads the video.
+
+The file includes the target and path. Playback speed does not change the file. The browser determines the video format.
 
 Select **Practice** to return to the trainer. Select **Review recordings** to reopen the takes in the current tab.
 

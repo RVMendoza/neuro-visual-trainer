@@ -305,3 +305,11 @@ nav[aria-label] {
     display: none;
   }
 }
+
+#save-hint {
+  margin-top: 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}

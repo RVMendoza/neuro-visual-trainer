@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { canvasSize, paintFrame } from './overlay.js'
-import { videoOptions } from './replay.js'
+import { canSaveToPhotos, videoOptions } from './replay.js'
 
 function release(stream) {
   stream?.getTracks().forEach((track) => track.stop())
@@ -141,18 +141,20 @@ export function useRecording(onStop, onSetup, onNext) {
           fail('The trainer did not record any video. Try a longer take.')
           return
         }
-        const type = chunks[0].type || recorder.mimeType
-        const url = URL.createObjectURL(new Blob(chunks, { type }))
-        urls.current.add(url)
+        const type = (chunks[0].type || recorder.mimeType)
+          .split(';')[0]
+          .trim()
+          .toLowerCase()
         const stamp = new Date().toISOString()
-        const clip = {
-          url,
-          filename:
-            stamp.slice(0, 10) +
-            '-VisualPractice-' +
-            stamp.slice(11, 19).replaceAll(':', '') +
-            (type.includes('mp4') ? '.mp4' : '.webm'),
-        }
+        const filename =
+          stamp.slice(0, 10) +
+          '-VisualPractice-' +
+          stamp.slice(11, 19).replaceAll(':', '') +
+          (type === 'video/mp4' ? '.mp4' : '.webm')
+        const file = new File(chunks, filename, { type })
+        const url = URL.createObjectURL(file)
+        urls.current.add(url)
+        const clip = { url, file, photos: canSaveToPhotos(navigator, file) }
         setClips((previous) => [...previous, clip])
         review(clip)
       }
@@ -356,6 +358,20 @@ function Player({ clip, clips, review, discard, ready, turnOff, nextTake }) {
     [playing, play] = useState(false),
     [time, seek] = useState(0),
     [length, duration] = useState(0)
+  const [downloadOnly, setDownloadOnly] = useState(false)
+  const useShareMenu = clip.photos && !downloadOnly
+  async function saveVideo(event) {
+    if (!useShareMenu) return
+    event.preventDefault()
+    const player = video.current
+    player.pause()
+    try {
+      await navigator.share({ files: [clip.file] })
+    } catch (error) {
+      if (error.name !== 'AbortError' && video.current === player)
+        setDownloadOnly(true)
+    }
+  }
   const [confirm, ask] = useState(false),
     [error, fail] = useState(false)
   useEffect(() => {
@@ -369,6 +385,7 @@ function Player({ clip, clips, review, discard, ready, turnOff, nextTake }) {
     seek(0)
     duration(0)
     ask(false)
+    setDownloadOnly(false)
     fail(false)
     return () => el.pause()
   }, [clip.url])
@@ -523,14 +540,28 @@ function Player({ clip, clips, review, discard, ready, turnOff, nextTake }) {
               Discard
             </button>
           )}
-          <a href={clip.url} download={clip.filename}>
+          <a
+            href={clip.url}
+            download={clip.file.name}
+            onClick={saveVideo}
+            aria-describedby={
+              useShareMenu || downloadOnly ? 'save-hint' : undefined
+            }
+          >
             <Download />
-            Download video
+            Save video
           </a>
         </div>
+        {(useShareMenu || downloadOnly) && (
+          <p id="save-hint" role="status">
+            {downloadOnly
+              ? 'The share menu is unavailable. Select Save video again to download the file.'
+              : 'In the share menu, choose Save Video for Photos or Save to Files.'}
+          </p>
+        )}
         {error && (
           <p role="alert">
-            The browser cannot play this video. Select Download video to save a
+            The browser cannot play this video. Select Save video to save a
             copy.
           </p>
         )}

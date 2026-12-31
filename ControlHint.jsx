@@ -37,7 +37,7 @@ function placeHint(hint, control) {
   )
   const obstacles = [
     ...document.querySelectorAll(
-      'button, label, h1, h2, .time, dialog[open] p, .field circle',
+      'button, label, h1, h2, .time, dialog[open] p, .field circle, #practice-instructions',
     ),
   ]
     .map((el) => el.getBoundingClientRect())
@@ -97,6 +97,7 @@ export function ControlHint({ recordingHint }) {
         return
       }
       const control = e.target.closest('button,input')
+      if (control?.closest('#practice-intro')) return
       // Camera and Play can change icons under a stationary pointer.
       if (
         automatic &&

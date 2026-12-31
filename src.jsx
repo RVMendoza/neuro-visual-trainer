@@ -21,7 +21,6 @@ import {
   Square,
   TimerReset,
   SlidersHorizontal,
-  PanelLeftClose,
   BookOpen,
   X,
 } from 'lucide-react'
@@ -117,6 +116,10 @@ function App() {
   const running = status === 'Running' || status === 'Manual'
   const active = running || status === 'Paused'
   const { x, y } = geometry(bounds.width, bounds.height, settings, bounds.rail)
+  const [hasStarted, setHasStarted] = useState(false)
+  useLayoutEffect(() => {
+    if (active) setHasStarted(true)
+  }, [active])
   const horizontal = path === 'Horizontal'
   const diagonal = path.startsWith('Diagonal')
   const [countdown, setCountdown] = useState(false)
@@ -455,6 +458,14 @@ function App() {
   }
   const readyToRecord =
     capture.ready && !running && !counting && !capture.player
+  // Keep the instructions inside the circle and clear of the camera preview.
+  const showIntro =
+    !hasStarted &&
+    status === 'Ready' &&
+    capture.phase === 'off' &&
+    path === 'Full circle' &&
+    x >= 112 &&
+    !hidden
   const transport = (
     <div className="transport" role="group" aria-label="Session controls">
       <div className="mobile-hold">{arrow(-1)}</div>
@@ -468,6 +479,7 @@ function App() {
       <Button
         disabled={capture.waiting || capture.finishing}
         ref={playButton}
+        aria-describedby={showIntro ? 'practice-instructions' : undefined}
         name={action}
         aria-description={
           readyToRecord ? 'Press Play to start recording.' : undefined
@@ -476,6 +488,7 @@ function App() {
         onClick={toggle}
       >
         {counting ? <X /> : running ? <Pause /> : <Play />}
+        {!counting && action}
       </Button>
       <Button
         name="Stop"
@@ -518,7 +531,20 @@ function App() {
         name={hidden ? 'Show options' : 'Hide options'}
         onClick={() => hide(!hidden)}
       >
-        {hidden ? <SlidersHorizontal /> : <PanelLeftClose />}
+        {hidden ? (
+          <SlidersHorizontal aria-hidden="true" />
+        ) : (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 3l18 18M9 5h5m0-2v4m4-2h3M3 12h4m0-2v4m9-2h5M3 19h6m4-2v4m0-2h2" />
+          </svg>
+        )}
       </Button>
       <Button
         name={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
@@ -586,8 +612,6 @@ function App() {
       <div
         className="field"
         ref={field}
-        role="img"
-        aria-label={`${path}. ${direction}. ${settings.motion}. The target diameter is ${size} pixels.`}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
           if (counting) return
@@ -602,12 +626,38 @@ function App() {
         onLostPointerCapture={() => (drag.current = null)}
       >
         {capture.underlay}
+        {showIntro && (
+          <div id="practice-intro" style={{ maxWidth: x * 1.65 }}>
+            <div id="practice-instructions">
+              <strong>Follow the target with your eyes.</strong>
+              <span>Keep your head still.</span>
+            </div>
+            <Button
+              name="Start practice"
+              aria-describedby="practice-instructions"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                toggle()
+                if (event.detail === 0)
+                  playButton.current?.focus({ preventScroll: true })
+              }}
+            >
+              <Play aria-hidden="true" />
+              Start practice
+            </Button>
+          </div>
+        )}
         {counting && (
           <div className="countdown" aria-hidden="true">
             {seconds}
           </div>
         )}
-        <svg width="100%" height="100%" aria-hidden="true">
+        <svg
+          width="100%"
+          height="100%"
+          role="img"
+          aria-label={`${path}. ${direction}. ${settings.motion}. The target diameter is ${size} pixels.`}
+        >
           {eight && (
             <defs>
               <path ref={reference} d={paths[path]} />
@@ -622,7 +672,7 @@ function App() {
                 strokeWidth="1.75"
                 vectorEffect="non-scaling-stroke"
               />
-              {!running && <path d="M-6 0H6 M0 -6V6" />}
+              {!running && !showIntro && <path d="M-6 0H6 M0 -6V6" />}
             </g>
             <g ref={target}>
               <circle
@@ -830,8 +880,10 @@ function App() {
         </p>
         <h3>Save a take</h3>
         <p>
-          Select Download video before you reload or close this tab. The trainer
-          keeps recordings only in this tab.
+          Select Save video before you reload or close this tab. On supported
+          iPhones and iPads, choose Save Video in the share menu to add the take
+          to Photos. Choose Save to Files to keep a file. On other devices, the
+          browser downloads the video.
         </p>
         <p>
           The video includes the path and target. Preview opacity and playback

@@ -90,6 +90,49 @@ h2,
   user-select: none;
   height: 100dvh;
 }
+#practice-intro {
+  z-index: 1;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 25rem;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  line-height: 1.4;
+}
+#practice-intro strong {
+  display: block;
+  font-size: clamp(1.125rem, 2.4vmin, 1.5rem);
+  font-weight: 560;
+}
+#practice-intro span {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+#practice-intro button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px auto 0;
+  padding: 0 16px;
+  color: #141719;
+  background: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+#practice-intro button:hover {
+  background: #ffe486;
+}
+#practice-intro button svg {
+  width: 16px;
+  fill: currentColor;
+}
 .field > svg {
   position: absolute;
   inset: 0;
@@ -116,7 +159,13 @@ nav,
   color: var(--muted);
 }
 .transport .play {
-  width: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: min(96px, 100% - 96px);
+  font-size: 0.875rem;
+  font-weight: 600;
   background: #eef1f2;
   color: #151719;
 }

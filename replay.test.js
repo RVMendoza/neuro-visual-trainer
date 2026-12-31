@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { videoOptions } from './replay.js'
+import { canSaveToPhotos, videoOptions } from './replay.js'
 import { canvasSize, coverRect, paintFrame } from './overlay.js'
 
 test('Video dimensions are even and stay within 1280 pixels', () => {
@@ -86,5 +86,41 @@ test('Export draws the camera mirrored and the actual target in screen coordinat
   assert.deepEqual(
     calls.find((c) => c[0] === 'arc').slice(1, 4),
     [-100, 30, 32],
+  )
+})
+
+test('Save video uses the share menu for supported iPhone and iPad MP4 files', () => {
+  const file = new File(['video'], 'take.mp4', { type: 'video/mp4' })
+  const phone = {
+    userAgent: 'iPhone',
+    share() {},
+    canShare: ({ files }) => files[0] === file,
+  }
+  assert.equal(canSaveToPhotos(phone, file), true)
+  const mac = {
+    ...phone,
+    userAgent: 'Macintosh',
+    platform: 'MacIntel',
+    maxTouchPoints: 0,
+  }
+  assert.equal(canSaveToPhotos({ ...mac, maxTouchPoints: 5 }, file), true)
+  assert.equal(canSaveToPhotos(mac, file), false)
+  assert.equal(canSaveToPhotos(phone, { type: 'video/webm' }), false)
+  assert.equal(canSaveToPhotos({ ...phone, share: undefined }, file), false)
+  assert.equal(
+    canSaveToPhotos({ ...phone, canShare: () => false }, file),
+    false,
+  )
+  assert.equal(
+    canSaveToPhotos(
+      {
+        ...phone,
+        canShare() {
+          throw Error()
+        },
+      },
+      file,
+    ),
+    false,
   )
 })
