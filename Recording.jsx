@@ -218,19 +218,20 @@ export function useRecording(onStop, onSetup, onNext) {
       urls.current.forEach((url) => URL.revokeObjectURL(url))
     }
   }, [])
+  const cameraAction = recording
+    ? 'Stop recording'
+    : ready
+      ? 'Turn camera off'
+      : waiting
+        ? 'Cancel camera request'
+        : finishing
+          ? 'Saving video'
+          : 'Record video'
   const button = (
     <button
       className={'camera-button ' + phase}
       disabled={finishing}
-      aria-label={
-        recording
-          ? 'Stop recording'
-          : ready
-            ? 'Turn camera off'
-            : waiting
-              ? 'Cancel camera request'
-              : 'Turn camera on'
-      }
+      aria-label={cameraAction}
       onClick={recording ? finish : ready || waiting ? turnOff : enable}
     >
       {waiting ? (
@@ -242,6 +243,7 @@ export function useRecording(onStop, onSetup, onNext) {
       ) : (
         <Video />
       )}
+      <span>{cameraAction}</span>
     </button>
   )
   const underlay = (

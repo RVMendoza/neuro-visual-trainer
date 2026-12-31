@@ -148,11 +148,15 @@ async function run(frame, log) {
   check(timer() === '00:00', 'Reset did not clear the timer')
   check(!find('#practice-intro'), 'Instructions returned after reset')
   log('PASS Instructions, practice, pause, hide, resume and reset')
+  check(
+    control('Record video').textContent.trim() === 'Record video',
+    'Missing recording setup label',
+  )
   let allow
   camera.waitForPermission = new Promise((resolve) => {
     allow = resolve
   })
-  await click('Turn camera on')
+  await click('Record video')
   await click('Cancel camera request')
   allow()
   await until(
@@ -161,21 +165,25 @@ async function run(frame, log) {
   )
   camera.waitForPermission = null
   camera.denied = true
-  await click('Turn camera on')
+  await click('Record video')
   await until(() => find('[role=alert]'), 'Missing camera error')
   camera.denied = false
-  await click('Turn camera on')
-  await until(() => status() === 'Camera on', 'Camera not ready')
+  await click('Record video')
+  await until(() => status() === 'Ready to record', 'Camera not ready')
   check(!control('3-second countdown').checked, 'Countdown default')
+  check(
+    control('Record').textContent.trim() === 'Record' && !control('Play'),
+    'Record must replace Play when the camera is ready',
+  )
   const requests = camera.requests
   await click('3-second countdown')
-  await click('Play')
+  await click('Record')
   check(
     status() === 'Recording in 3 seconds' && timer() === '00:00',
     'Countdown started the clock',
   )
   await click('Cancel countdown')
-  check(status() === 'Camera on', 'Countdown did not cancel')
+  check(status() === 'Ready to record', 'Countdown did not cancel')
   log('PASS Camera denial, retry and countdown cancellation')
 
   const paths = all('.shapes button').map((b) => b.getAttribute('aria-label'))
@@ -211,9 +219,13 @@ async function run(frame, log) {
   }
   log('Checked all paths at four screen sizes')
   await click('Full circle')
-  await click('Play')
+  await click('Record')
   await until(() => status() === 'Recording', 'Countdown did not finish')
   await until(() => timer() === '00:01', 'Recording did not advance')
+  check(
+    control('Stop recording').textContent.trim() === 'Stop recording',
+    'Missing stop recording label',
+  )
   await click('Figure eight')
   await change('Speed', 1.5)
   await change('Target size', 48)
@@ -269,7 +281,7 @@ async function run(frame, log) {
   await click('Cancel countdown')
   await click('3-second countdown')
   await change('Duration', 5)
-  await click('Play')
+  await click('Record')
   await until(
     () => find('.player video')?.readyState >= 2,
     'Timed take failed',
@@ -354,13 +366,13 @@ async function run(frame, log) {
     win.document.activeElement === control('Play'),
     'Focus did not return to Play',
   )
-  await click('Turn camera on')
-  await until(() => status() === 'Camera on', 'Failed to restart camera')
+  await click('Record video')
+  await until(() => status() === 'Ready to record', 'Failed to restart camera')
   const track = camera.stream.getVideoTracks()[0]
   track.stop()
   track.dispatchEvent(new win.Event('ended'))
   await until(
-    () => control('Turn camera on') && find('[role=alert]'),
+    () => control('Record video') && find('[role=alert]'),
     'Camera loss did not recover',
   )
   log('PASS Camera disconnect')

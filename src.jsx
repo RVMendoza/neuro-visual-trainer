@@ -126,13 +126,6 @@ function App() {
   const [seconds, setSeconds] = useState(0)
   const pending = useRef(null)
   const counting = seconds > 0
-  const action = counting
-    ? 'Cancel countdown'
-    : running
-      ? 'Pause'
-      : status === 'Paused'
-        ? 'Resume'
-        : 'Play'
   const options = directions(path)
 
   const capture = useRecording(
@@ -458,6 +451,15 @@ function App() {
   }
   const readyToRecord =
     capture.ready && !running && !counting && !capture.player
+  const action = readyToRecord
+    ? 'Record'
+    : counting
+      ? 'Cancel countdown'
+      : running
+        ? 'Pause'
+        : status === 'Paused'
+          ? 'Resume'
+          : 'Play'
   // Keep the instructions inside the circle and clear of the camera preview.
   const showIntro =
     !hasStarted &&
@@ -484,12 +486,22 @@ function App() {
         aria-describedby={showIntro ? 'practice-instructions' : undefined}
         name={action}
         aria-description={
-          readyToRecord ? 'Press Play to start recording.' : undefined
+          readyToRecord
+            ? 'Press Record to start a video without audio.'
+            : undefined
         }
         className="play"
         onClick={toggle}
       >
-        {counting ? <X /> : running ? <Pause /> : <Play />}
+        {readyToRecord ? (
+          <span className="record-dot" aria-hidden="true" />
+        ) : counting ? (
+          <X />
+        ) : running ? (
+          <Pause />
+        ) : (
+          <Play />
+        )}
         {!counting && action}
       </Button>
       <Button
@@ -563,7 +575,7 @@ function App() {
               ? 'Recording'
               : 'Recording paused'
             : capture.ready
-              ? 'Camera on'
+              ? 'Ready to record'
               : capture.waiting
                 ? 'Connecting'
                 : capture.finishing
@@ -918,7 +930,7 @@ function App() {
           </p>
           <ol>
             <li>
-              Select <strong>Turn camera on</strong>.
+              Select <strong>Record video</strong>.
             </li>
             <li>Allow camera access if your browser asks.</li>
             <li>Check your position in the preview.</li>
@@ -927,7 +939,7 @@ function App() {
               <strong>3-second countdown</strong>.
             </li>
             <li>
-              Press <strong>Play</strong> or hold an arrow to start recording.
+              Press <strong>Record</strong> or hold an arrow to start recording.
             </li>
             <li>
               Press <strong>Stop</strong> to end the take and open the replay.

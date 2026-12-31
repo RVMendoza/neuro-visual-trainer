@@ -313,3 +313,48 @@ nav[aria-label] {
   font-size: 0.875rem;
   line-height: 1.4;
 }
+
+.camera-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 10.5rem;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+.camera-button svg {
+  flex: none;
+}
+.record-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #b51f2c;
+}
+@media (max-width: 580px) {
+  .mobile-row nav {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .mobile-row .time {
+    grid-row: 2;
+  }
+  .mobile-row .review-last {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .mobile-row .reverse {
+    grid-row: 4;
+  }
+  .camera-button {
+    width: min(10.5rem, 100% - 156px);
+    padding: 0 4px;
+    font-size: 0.8125rem;
+    gap: 5px;
+  }
+}

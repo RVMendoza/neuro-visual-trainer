@@ -57,11 +57,11 @@ Hover over a control or press **Tab** to focus it and read its tooltip. Press **
 
 Each take is a **video without audio**. The trainer does not request microphone access.
 
-1. Select **Turn camera on**.
+1. Select **Record video**.
 2. Allow camera access if the browser asks.
 3. Check your position in the mirrored preview. **Preview opacity** starts at 30% and affects only the preview.
 4. If you need time to get into position, enable **3-second countdown**. It is off by default.
-5. Press **Play** or hold a movement arrow. If the countdown is on, the recording and timer start after three seconds.
+5. Press **Record** or hold a movement arrow. If the countdown is on, the recording and timer start after three seconds.
 6. Press **Stop** to open the replay. A timed take ends automatically at zero.
 
 | Action | Result |

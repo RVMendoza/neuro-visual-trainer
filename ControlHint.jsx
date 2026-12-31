@@ -5,7 +5,7 @@ const tips = {
   'Hide options': 'Hide the path controls and sliders.',
   'Show options': 'Show the path controls and sliders.',
   '3-second countdown': 'Start each recording after a 3-second countdown.',
-  'Turn camera on': 'Turn on the camera to record video without audio.',
+  'Record video': 'Open the camera preview. Press Record to start.',
   'Preview opacity':
     'Change how visible the camera preview is. This setting does not affect the recording.',
   'Replay position': 'Move to another part of the video.',
