@@ -19,8 +19,8 @@ import {
   Play,
   Pause,
   Square,
-  TimerReset,
-  SlidersHorizontal,
+  Eye,
+  EyeOff,
   BookOpen,
   X,
 } from 'lucide-react'
@@ -470,11 +470,13 @@ function App() {
     <div className="transport" role="group" aria-label="Session controls">
       <div className="mobile-hold">{arrow(-1)}</div>
       <Button
+        className="transport-action"
         name="Reset"
         disabled={configuringDisabled || capture.recording}
         onClick={() => reset()}
       >
-        <TimerReset />
+        <RotateCcw aria-hidden="true" />
+        Reset
       </Button>
       <Button
         disabled={capture.waiting || capture.finishing}
@@ -491,6 +493,7 @@ function App() {
         {!counting && action}
       </Button>
       <Button
+        className="transport-action"
         name="Stop"
         aria-description={
           capture.recording
@@ -507,7 +510,8 @@ function App() {
           else statusTo('Stopped')
         }}
       >
-        <Square />
+        <Square aria-hidden="true" />
+        Stop
       </Button>
       <div className="mobile-hold">{arrow(1)}</div>
     </div>
@@ -526,25 +530,14 @@ function App() {
         <BookOpen />
       </Button>
       <Button
+        className="options-toggle"
         aria-expanded={!hidden}
         aria-controls="movement adjustments"
         name={hidden ? 'Show options' : 'Hide options'}
         onClick={() => hide(!hidden)}
       >
-        {hidden ? (
-          <SlidersHorizontal aria-hidden="true" />
-        ) : (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M3 3l18 18M9 5h5m0-2v4m4-2h3M3 12h4m0-2v4m9-2h5M3 19h6m4-2v4m0-2h2" />
-          </svg>
-        )}
+        {hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+        {hidden ? 'Show options' : 'Hide options'}
       </Button>
       <Button
         name={expanded ? 'Exit fullscreen' : 'Enter fullscreen'}
@@ -826,72 +819,168 @@ function App() {
           <X />
         </Button>
         <h2>Practice guide</h2>
-        <h3>Move the target</h3>
+        <h3>Try one lap</h3>
+        <p>Start a new session with the camera off.</p>
+        <ol>
+          <li>
+            Select <strong>Full circle</strong>.
+          </li>
+          <li>
+            Set <strong>Speed</strong> to 1×.
+          </li>
+          <li>
+            Set <strong>Duration</strong> to 15 seconds.
+          </li>
+          <li>
+            Press <strong>Play</strong>.
+          </li>
+          <li>Follow the target with your eyes. Keep your head still.</li>
+        </ol>
         <p>
-          Select a path. Press Play to start. Follow the target with your eyes.
-          Reduce the movement range if you start to turn your head.
+          At these settings, the target stops after one lap. If you start to
+          turn your head, reduce <strong>Movement range</strong>.
         </p>
+        <details>
+          <summary>Adjust the exercise</summary>
+          <p>
+            On a computer, select a path on the left. Use the sliders on the
+            right. On a phone, scroll below the target.
+          </p>
+          <ul>
+            <li>
+              Select <strong>Constant</strong> to keep one speed.
+            </li>
+            <li>
+              Select <strong>Variable</strong> to let the target speed up and
+              slow down gradually.
+            </li>
+            <li>
+              Use <strong>Target size</strong> to change the diameter of the
+              target.
+            </li>
+            <li>
+              Set <strong>Duration</strong> to change the time remaining. Select{' '}
+              <strong>Unlimited</strong> to practice without a time limit.
+            </li>
+          </ul>
+          <p>
+            For a circle or figure eight, select <strong>Clockwise</strong>,{' '}
+            <strong>Counterclockwise</strong> or <strong>Back and forth</strong>
+            . On a line or a quarter circle, the target reverses at each end.
+          </p>
+          <p>
+            Select <strong>Hide options</strong> to hide the settings. Select{' '}
+            <strong>Show options</strong> to restore them.
+          </p>
+        </details>
+        <details>
+          <summary>Pause, resume or stop</summary>
+          <p>
+            You can change the path and settings while the target moves or while
+            the session is paused.
+          </p>
+          <ul>
+            <li>
+              <strong>Pause</strong> holds the target in place and pauses the
+              timer.
+            </li>
+            <li>
+              <strong>Resume</strong> continues from the same position.
+            </li>
+            <li>
+              <strong>Stop</strong> ends the session.
+            </li>
+            <li>
+              <strong>Reset</strong> returns the target and timer to the start.
+              You cannot reset during a recording.
+            </li>
+          </ul>
+        </details>
+        <details>
+          <summary>Move the target manually</summary>
+          <p>Use the arrows on the screen or the left and right arrow keys.</p>
+          <ul>
+            <li>Tap an arrow to move one step.</li>
+            <li>Hold an arrow to move continuously.</li>
+            <li>Release the arrow to pause.</li>
+          </ul>
+          <p>You can also drag left or right across the practice area.</p>
+          <p>
+            Press <strong>Tab</strong> to move between controls. When a slider
+            has focus, the arrow keys adjust the slider. Press{' '}
+            <strong>Escape</strong> to dismiss a tooltip.
+          </p>
+        </details>
+        <details>
+          <summary>Record a take</summary>
+          <p>
+            A take is one video recording. The trainer does not record audio.
+          </p>
+          <ol>
+            <li>
+              Select <strong>Turn camera on</strong>.
+            </li>
+            <li>Allow camera access if your browser asks.</li>
+            <li>Check your position in the preview.</li>
+            <li>
+              If you need time to get ready, select{' '}
+              <strong>3-second countdown</strong>.
+            </li>
+            <li>
+              Press <strong>Play</strong> or hold an arrow to start recording.
+            </li>
+            <li>
+              Press <strong>Stop</strong> to end the take and open the replay.
+            </li>
+          </ol>
+          <p>
+            To take a break, press <strong>Pause</strong>. Press{' '}
+            <strong>Resume</strong> to continue the same take.
+          </p>
+          <p>
+            The camera stays on between takes. Select{' '}
+            <strong>Record next take</strong> to record again. Select{' '}
+            <strong>Turn camera off</strong> when you finish.
+          </p>
+          <p>Switching tabs stops the recording and turns off the camera.</p>
+        </details>
+        <details>
+          <summary>Review and save a take</summary>
+          <p>
+            <strong>
+              Save each take you want to keep before you reload or close this
+              tab.
+            </strong>{' '}
+            The trainer stores recordings only in this tab.
+          </p>
+          <ol>
+            <li>
+              If you are on the practice screen, select{' '}
+              <strong>Review recordings</strong>.
+            </li>
+            <li>If you recorded several takes, select a take.</li>
+            <li>
+              Press <strong>Play video</strong>. For slow motion, select 0.5× or
+              0.25×.
+            </li>
+            <li>
+              Select <strong>Save video</strong>.
+            </li>
+          </ol>
+          <p>
+            If your iPhone or iPad opens the share menu, select{' '}
+            <strong>Save Video</strong> for Photos or{' '}
+            <strong>Save to Files</strong> for a file. Otherwise, the browser
+            downloads the video.
+          </p>
+          <p>
+            The saved video includes the target and path. Preview opacity and
+            playback speed do not change the saved video.
+          </p>
+        </details>
         <p>
-          <strong>Constant</strong> keeps the target at one speed. With{' '}
-          <strong>Variable</strong>, the target slows down before it changes
-          direction. On a loop, it speeds up and slows down once per lap.
-        </p>
-        <p>
-          For a circle or figure eight, select Clockwise, Counterclockwise or
-          Back and forth. On a line or arc, the target reverses at each end.
-        </p>
-        <h3>Control the session</h3>
-        <p>
-          Press Pause to hold the target in place. Press Resume to continue from
-          that point. Press Stop to end the session.
-        </p>
-        <p>
-          Change the path or speed at any time during practice. Set Duration to
-          change the time remaining. Select Unlimited to show elapsed practice
-          time.
-        </p>
-        <p>
-          Press Reset to return the target and timer to the start. You cannot
-          reset during a recording.
-        </p>
-        <h3>Move the target manually</h3>
-        <p>
-          Hold the left or right arrow to move the target. Release the arrow to
-          pause. Tap an arrow for one step. You can also drag across the
-          practice area.
-        </p>
-        <p>
-          Press Tab to move between controls. When a slider has focus, use the
-          arrow keys to adjust it. Press Escape to close a tooltip.
-        </p>
-        <h3>Record a take</h3>
-        <p>
-          Select Turn camera on. Press Play or hold an arrow to record video
-          without audio. For time to get into position, select 3-second
-          countdown before you start.
-        </p>
-        <p>
-          Press Pause to suspend recording. You can change settings while
-          recording or paused. Press Resume to continue the same take.
-        </p>
-        <p>
-          Press Stop to review the take. The camera stays on for the next take.
-          Switching tabs stops the recording and turns off the camera.
-        </p>
-        <h3>Save a take</h3>
-        <p>
-          Select Save video before you reload or close this tab. On supported
-          iPhones and iPads, choose Save Video in the share menu to add the take
-          to Photos. Choose Save to Files to keep a file. On other devices, the
-          browser downloads the video.
-        </p>
-        <p>
-          The video includes the path and target. Preview opacity and playback
-          speed do not change the saved video.
-        </p>
-        <p>
-          This trainer supports singing practice. It does not diagnose or treat
-          medical conditions.
+          This trainer is a visual tracking practice aid. It does not measure
+          eye movement, diagnose conditions or provide treatment.
         </p>
       </dialog>
     </main>

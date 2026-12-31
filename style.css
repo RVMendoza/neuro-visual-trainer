@@ -158,6 +158,38 @@ nav,
   letter-spacing: 0;
   color: var(--muted);
 }
+.transport-action {
+  align-content: center;
+  gap: 3px;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  line-height: 1.15;
+}
+.transport-action svg {
+  width: 17px;
+  height: 17px;
+}
+.mobile-row nav {
+  width: max-content;
+}
+.options-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 8.5rem;
+  font-size: 0.875rem;
+  font-weight: 540;
+}
+@media (max-width: 420px) {
+  .options-toggle {
+    width: 4.25rem;
+    line-height: 1.2;
+  }
+  .options-toggle svg {
+    display: none;
+  }
+}
 .transport .play {
   display: flex;
   align-items: center;
@@ -301,11 +333,44 @@ dialog h3 {
 dialog h3 + p {
   margin-top: 6px;
 }
-dialog p {
+dialog details {
+  border-bottom: 1px solid var(--line);
+}
+dialog details:first-of-type {
   margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+dialog details[open] {
+  padding-bottom: 16px;
+}
+dialog summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 580;
+  line-height: 1.4;
+}
+dialog summary:focus-visible {
+  outline: 3px solid #a8e4ff;
+  outline-offset: 2px;
+}
+dialog summary + p {
+  margin-top: 0;
+}
+dialog :is(ol, ul) {
+  padding-left: 1.4em;
+  margin-block: 10px 0;
+}
+dialog li + li {
+  margin-top: 6px;
+}
+dialog p,
+dialog li {
   line-height: 1.55;
   color: #d4d9da;
   font-size: 1rem;
+}
+dialog p {
+  margin: 12px 0 0;
 }
 
 .mobile-hold {

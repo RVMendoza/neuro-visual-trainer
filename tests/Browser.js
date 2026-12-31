@@ -129,7 +129,16 @@ async function run(frame, log) {
   check(!find('#practice-intro'), 'Instructions returned on pause')
   const point = () => find('.field circle').getBoundingClientRect().toJSON()
   const before = JSON.stringify(point())
+  check(control('Reset').innerText.trim() === 'Reset', 'Missing Reset label')
+  check(
+    control('Hide options').innerText.trim() === 'Hide options',
+    'Missing Hide options label',
+  )
   await click('Hide options')
+  check(
+    control('Show options').innerText.trim() === 'Show options',
+    'Missing Show options label',
+  )
   check(JSON.stringify(point()) === before, 'Hide moved the target')
   await click('Show options')
   await click('Resume')

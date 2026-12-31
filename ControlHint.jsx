@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react'
 
 const tips = {
+  Reset: 'Return the target and timer to the start.',
+  'Hide options': 'Hide the path controls and sliders.',
+  'Show options': 'Show the path controls and sliders.',
   '3-second countdown': 'Start each recording after a 3-second countdown.',
   'Turn camera on': 'Turn on the camera to record video without audio.',
   'Preview opacity':
